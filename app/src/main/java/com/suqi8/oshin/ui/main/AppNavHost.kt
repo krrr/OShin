@@ -12,9 +12,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.suqi8.oshin.ui.about.about_contributors
-import com.suqi8.oshin.ui.about.about_group
-import com.suqi8.oshin.ui.about.about_references
 import com.suqi8.oshin.ui.about.about_setting
 import com.suqi8.oshin.ui.activity.HideAppsNotice
 import com.suqi8.oshin.ui.activity.feature.featureScreen
@@ -33,8 +30,6 @@ fun AppNavHost() {
 
     val easing = SpringEasing.stiff()
     val duration = easing.durationMillis.toInt()
-    VerifyDialog()
-    PrivacyDialog()
 
     Column {
         NavHost(
@@ -50,9 +45,6 @@ fun AppNavHost() {
         ) {
             composable("Main") { MainScreen(navController) }
             composable("about_setting") { about_setting(navController) }
-            composable("about_group") { about_group(navController) }
-            composable("about_references") { about_references(navController) }
-            composable("about_contributors") { about_contributors(navController) }
             composable("func\\cpu_freq") { cpu_freq(navController) }
             composable("func\\romworkshop") { RomWorkshop(navController) }
             composable("feature/systemui\\status_bar\\StatusBarLayout") {

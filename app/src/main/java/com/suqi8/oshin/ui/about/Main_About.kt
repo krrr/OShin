@@ -1,10 +1,8 @@
 package com.suqi8.oshin.ui.about
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
 import android.os.storage.StorageManager
@@ -336,10 +334,6 @@ fun Main_About(
                     }
                 }
             }
-            item { SmallTitle(text = stringResource(R.string.by_the_way)) }
-            item { CommunityCard(context) }
-            item { SmallTitle(text = stringResource(R.string.thank)) }
-            item { ThanksCard(navController) }
             item {
                 SmallTitle(text = stringResource(R.string.config_management)) // <-- 需要在 strings.xml 中添加
                 Card(
@@ -377,16 +371,6 @@ fun Main_About(
             }
             item { SmallTitle(text = stringResource(R.string.other)) }
             item { AboutActionsCard(navController, context) }
-            item {
-                Text(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                    text = "Powered By SYCTeam & 酸奶",
-                    fontSize = MiuixTheme.textStyles.subtitle.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onBackgroundVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
 
         val interactionSource = remember { MutableInteractionSource() }
@@ -446,49 +430,11 @@ private fun InfoItem(label: String, value: String) {
 }
 
 @Composable
-private fun CommunityCard(context: Context) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
-        Card(Modifier.padding(10.dp)) {
-            Image(painter = painterResource(R.drawable.qq_pic_merged_1727926207595), contentDescription = null, modifier = Modifier.fillMaxWidth())
-        }
-        val toastMessage = stringResource(R.string.please_install_cool_apk)
-        funArrow(title = stringResource(R.string.go_to_his_homepage), onClick = {
-            val coolApkUri = Uri.parse("coolmarket://u/894238")
-            val intent = Intent(Intent.ACTION_VIEW, coolApkUri)
-            try {
-                context.startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
-            }
-        })
-    }
-}
-
-@Composable
-private fun ThanksCard(navController: NavController) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
-        item(name = "酸奶", coolapk = "Stracha酸奶菌", coolapkid = 15225420, github = "suqi8", qq = 3383787570)
-        addline()
-        funArrow(title = stringResource(R.string.contributors), onClick = { navController.navigate("about_contributors") })
-        addline()
-        funArrow(title = stringResource(R.string.references), onClick = { navController.navigate("about_references") })
-    }
-}
-
-@Composable
 private fun AboutActionsCard(navController: NavController, context: Context) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
         IconFunArrow(title = stringResource(R.string.settings), iconRes = R.drawable.settings, onClick = { navController.navigate("about_setting") })
         addline()
-        IconFunArrow(title = stringResource(R.string.donors), iconRes = R.drawable.donors, onClick = { openUrl(context, "https://oshin.mikusignal.top/docs/donate.html") })
-        addline()
-        IconFunArrow(title = stringResource(R.string.official_channel), iconRes = R.drawable.group, onClick = { navController.navigate("about_group") })
-        addline()
-        IconFunArrow(title = stringResource(R.string.official_website), iconRes = R.drawable.website, onClick = { openUrl(context, "https://oshin.mikusignal.top/") })
-        addline()
-        IconFunArrow(title = "GitHub", summary = stringResource(R.string.github_summary), iconRes = R.drawable.github, onClick = { openUrl(context, "https://github.com/suqi8/OShin") })
-        addline()
-        IconFunArrow(title = stringResource(R.string.contribute_translation), summary = stringResource(R.string.crowdin_contribute_summary), iconRes = R.drawable.translators, onClick = { openUrl(context, "https://github.com/suqi8/OShin/tree/master/app/src/main/res") })
+        IconFunArrow(title = "GitHub", summary = stringResource(R.string.github_summary), iconRes = R.drawable.github, onClick = { openUrl(context, "https://github.com/krrr/OShin") })
     }
 }
 

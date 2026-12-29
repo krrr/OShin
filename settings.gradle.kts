@@ -19,6 +19,7 @@ dependencyResolutionManagement {
         mavenCentral()
         google()
         maven("https://jitpack.io")
+        maven("https://api.xposed.info/")
 
     }
 }

@@ -29,8 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
@@ -79,9 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import com.suqi8.oshin.R
-import com.suqi8.oshin.ui.main.CarouselItem
 import com.suqi8.oshin.ui.main.DeviceInfo
 import com.suqi8.oshin.ui.main.FridaStatus
 import com.suqi8.oshin.ui.main.HomeViewModel
@@ -128,11 +124,6 @@ fun MainHome(
             ),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // --- 轮播图 ---
-            item {
-                uiState.carouselItems?.let { CarouselSection(items = it) }
-            }
-
             // --- 状态面板 ---
             item {
                 DashboardSection(
@@ -140,11 +131,6 @@ fun MainHome(
                     rootStatus = uiState.rootStatus,
                     fridaStatus = uiState.fridaStatus
                 )
-            }
-
-            // --- 最近更新/群组 (静态部分) ---
-            item {
-                RecentUpdatesModule(navController = navController)
             }
 
             // --- 设备信息 ---
@@ -240,135 +226,6 @@ fun SectionTitle(titleResId: Int) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun CarouselSection(items: List<CarouselItem>) {
-    val pagerState = rememberPagerState { items.size }
-    val uriHandler = LocalUriHandler.current
-
-    LaunchedEffect(pagerState.pageCount) {
-        while (true) {
-            delay(5000)
-            val nextPage = (pagerState.currentPage + 1) % pagerState.pageCount
-            pagerState.animateScrollToPage(nextPage, animationSpec = tween(durationMillis = 600))
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 40.dp)
-        ) { page ->
-            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-
-            val scale = lerp(1f, 0.85f, abs(pageOffset))
-            val alpha = lerp(1f, 0.5f, abs(pageOffset))
-
-            val item = items[page]
-            val isClickable = item.actionUrl != null
-
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        this.alpha = alpha
-                    }
-                    .fillMaxWidth()
-                    .clip(CutCornerShape(8.dp))
-                    .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.03f))
-                    .border(
-                        1.dp,
-                        MiuixTheme.colorScheme.primary.copy(alpha = 0.3f),
-                        CutCornerShape(8.dp)
-                    )
-                    .then(if (isClickable) Modifier.clickable { uriHandler.openUri(item.actionUrl) } else Modifier)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                ) {
-                    if (item.imageUrl != null) {
-                        AsyncImage(
-                            model = item.imageUrl,
-                            contentDescription = item.title,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                        )
-                    }
-
-                    if (item.title != null || item.description != null) {
-                        Column(
-                            modifier = Modifier
-                                .padding(12.dp)
-                                .fillMaxWidth()
-                        ) {
-                            item.title?.let {
-                                Spacer(Modifier.height(if (item.imageUrl != null) 8.dp else 0.dp))
-                                Text(
-                                    text = it,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            item.description?.let {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = it,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            Modifier.height(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(pagerState.pageCount) { iteration ->
-                val color =
-                    if (pagerState.currentPage == iteration) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground.copy(
-                        alpha = 0.3f
-                    )
-                val width by animateFloatAsState(
-                    targetValue = if (pagerState.currentPage == iteration) 20f else 8f,
-                    animationSpec = tween(300)
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width.dp, 8.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
-            }
-        }
-    }
-}
-
-// 线性插值函数，用于平滑动画过渡
-private fun lerp(start: Float, stop: Float, fraction: Float): Float {
-    return (1 - fraction) * start + fraction * stop
-}
-
 @Composable
 fun DashboardSection(moduleStatus: ModuleStatus, rootStatus: RootStatus, fridaStatus: FridaStatus) {
     Column(
@@ -449,43 +306,6 @@ fun HUDStatusModule(
                     lineHeight = 14.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun RecentUpdatesModule(navController: NavController) {
-    val shape = CutCornerShape(8.dp)
-    val moduleBgColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.03f)
-    val primaryColor = MiuixTheme.colorScheme.primary
-
-    Column {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(shape)
-                .background(moduleBgColor)
-                .border(1.dp, primaryColor.copy(alpha = 0.3f), shape)
-                .clickable { navController.navigate("about_group") }
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.group),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(primaryColor),
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(id = R.string.official_channel),
-                    color = MiuixTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp
                 )
             }
         }

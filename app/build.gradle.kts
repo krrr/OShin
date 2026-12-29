@@ -204,21 +204,16 @@ dependencies {
     // ------------------- Compose 生态第三方库 -------------------
     implementation(libs.accompanist.flowlayout)
     implementation(libs.airbnb.lottie.compose)
-    implementation(libs.coil.compose)
     implementation(libs.haze)
     implementation(libs.shimmer.compose)
     implementation(libs.toolbar.compose)
     implementation(libs.expandablebottombar)
     implementation(libs.neumorphism.compose)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
     implementation(libs.capsule)
 
     // ------------------- 底层与工具库 -------------------
     implementation(libs.luckypray.dexkit)
     implementation(libs.xxpermissions)
-    implementation(libs.squareup.okhttp)
-    implementation(libs.coil.network.okhttp)
     implementation(libs.gson)
     implementation(libs.drawabletoolbox)
     implementation(libs.miuix)
@@ -235,11 +230,6 @@ dependencies {
     // ------------------- Room 数据库 -------------------
     runtimeOnly(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
-
-    // ------------------- Umeng (友盟) SDK -------------------
-    implementation(libs.umeng.common)
-    implementation(libs.umeng.asms)
-    implementation(libs.umeng.uyumao)
 
     // ------------------- 测试相关库 -------------------
     testImplementation(libs.junit)

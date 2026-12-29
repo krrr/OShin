@@ -7,7 +7,6 @@
 # 2. 使用 Gradle 构建并签名 Release 版本的 APK。
 # 3. 计算构建产物的 SHA256 哈希值并生成构建摘要。
 # 4. 将所有 APK 和元数据文件作为构建产物上传。
-# 5. 发送构建结果和 APK 文件到指定的 Telegram 频道。
 # =================================================================================
 
 name: Android CI
@@ -82,11 +81,6 @@ jobs:
             exit 1
           fi
           
-          # 将文件路径导出到 GITHUB_ENV，供后续步骤（如 Telegram 通知）使用。
-          echo "APK_FILE_ARMEABI=$apk_file_armeabi" >> $GITHUB_ENV
-          echo "APK_FILE_ARM64=$apk_file_arm64" >> $GITHUB_ENV
-          echo "APK_FILE_ARMALL=$apk_file_armall" >> $GITHUB_ENV
-          
           # 使用可靠的本地变量计算 SHA256 哈希值。
           sha_armeabi=$(sha256sum "$apk_file_armeabi" | awk '{print $1}')
           sha_arm64=$(sha256sum "$apk_file_arm64" | awk '{print $1}')
@@ -114,25 +108,3 @@ jobs:
         with:
           name: OShin-Build-${{ github.sha }} # 为产物包指定一个包含提交ID的唯一名称。
           path: app/build/outputs/apk/release/ # 上传 release 目录下的所有文件。
-
-      # 第 7 步：预处理提交信息，清除 Markdown 危险字符并保留换行
-      - name: Sanitize multiline commit message for Telegram
-        run: |
-          echo "处理提交信息，清理特殊字符..."
-          echo "COMMIT_MSG<<EOF" >> $GITHUB_ENV
-          echo "${{ github.event.head_commit.message }}" \
-            | sed 's/[\\`*_()\[\]]/ /g' >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
-
-      # 第 8 步：发送 Telegram 通知
-      - name: Send Notification to Telegram
-        uses: appleboy/telegram-action@master
-        with:
-          to: ${{ secrets.TELEGRAM_TO }} # Telegram 接收者的 Chat ID
-          token: ${{ secrets.TELEGRAM_TOKEN }} # Telegram Bot 的 Token
-          document: ${{ env.APK_FILE_ARMALL }} # 包含所有架构的 APK 文件
-          message: |
-            🚀 **OShin New CI Build！**
-
-            ${{ env.COMMIT_MSG }}
-            🔗 [查看本次提交](${{ github.event.head_commit.url }})

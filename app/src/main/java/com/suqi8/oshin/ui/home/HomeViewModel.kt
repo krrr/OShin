@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import javax.inject.Inject
@@ -46,15 +44,7 @@ data class DeviceInfo(
     val cycleCount: Int
 )
 
-data class CarouselItem(
-    val title: String?,
-    val description: String?,
-    val actionUrl: String?,
-    val imageUrl: String?
-)
-
 data class HomeUiState(
-    val carouselItems: List<CarouselItem>? = null,
     val moduleStatus: ModuleStatus = ModuleStatus(Status.LOADING),
     val rootStatus: RootStatus = RootStatus(Status.LOADING),
     val fridaStatus: FridaStatus = FridaStatus(Status.ERROR, "未连接"),
@@ -82,11 +72,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             // 并发获取所有数据
             coroutineScope {
-                viewModelScope.launch {
-                    val items = fetchCarouselData()
-                    _uiState.update { it.copy(carouselItems = items) }
-                }
-
                 // 加载模块状态
                 viewModelScope.launch {
                     val status = getModuleStatus()
@@ -115,43 +100,6 @@ class HomeViewModel @Inject constructor(
             _uiState.update {
                 it.copy(randomFeatures = randomItems)
             }
-        }
-    }
-
-    /**
-     * 安全地从 JSONObject 获取字符串，如果键不存在或值为 null，则返回 null。
-     */
-    private fun JSONObject.optStringOrNull(key: String): String? {
-        // 检查键是否存在，并且值不是 JSON 的 null
-        if (has(key) && !isNull(key)) {
-            return getString(key)
-        }
-        return null
-    }
-
-    private suspend fun fetchCarouselData(): List<CarouselItem> = withContext(Dispatchers.IO) {
-        try {
-            val client = okhttp3.OkHttpClient.Builder().cache(null).build()
-            val request = okhttp3.Request.Builder()
-                .url("https://gitee.com/yo-gurt/OShin/raw/master/lunbo.json")
-                .header("Cache-Control", "no-cache")
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use emptyList()
-                val body = response.body.string()
-                val jsonArray = JSONArray(body)
-                List(jsonArray.length()) { i ->
-                    val obj = jsonArray.getJSONObject(i)
-                    CarouselItem(
-                        title = obj.optStringOrNull("title"),
-                        description = obj.optStringOrNull("description"),
-                        actionUrl = obj.optStringOrNull("action_url"),
-                        imageUrl = obj.optStringOrNull("image_url")
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            emptyList()
         }
     }
 
