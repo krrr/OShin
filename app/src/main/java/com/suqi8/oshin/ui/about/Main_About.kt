@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
@@ -149,27 +150,30 @@ fun Main_About(
     val scroll = rememberLazyListState()
 
     val density = LocalDensity.current
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val topPadding = padding.calculateTopPadding()
+    val heroHeight = (screenHeight * 0.28f).coerceIn(180.dp, 240.dp)
 
-    LaunchedEffect(scroll) {
+    LaunchedEffect(scroll, heroHeight) {
         val min = with(density) { 0.dp.toPx() }
-        val sec = with(density) { 100.dp.toPx() }
-        val main = with(density) { 160.dp.toPx() }
-        val mainHeight = main - sec
-        val bgHeight = with(density) { 332.dp.toPx() }
+        val sec = with(density) { (heroHeight * 0.35f).toPx() }
+        val main = with(density) { (heroHeight * 0.65f).toPx() }
+        val mainHeight = (main - sec).coerceAtLeast(1f)
+        val bgHeight = with(density) { heroHeight.toPx() }
 
         snapshotFlow { Pair(scroll.firstVisibleItemIndex, scroll.firstVisibleItemScrollOffset) }
             .onEach { (index, offset) ->
                 if (index == 0) {
                     val floatOffset = offset.toFloat()
-                    val alpha = ((bgHeight - floatOffset / 1.6f).coerceIn(min, bgHeight) / bgHeight).coerceIn(0f, 1f)
+                    val alpha = ((bgHeight - floatOffset).coerceIn(min, bgHeight) / bgHeight).coerceIn(0f, 1f)
                     bgAlpha.floatValue = alpha
 
-                    val secValue = ((sec - floatOffset / 1.8f).coerceIn(min, sec) / sec).coerceIn(0f, 1f)
+                    val secValue = ((sec - floatOffset).coerceIn(min, sec) / sec).coerceIn(0f, 1f)
                     secAlpha.floatValue = secValue
-                    secScale.floatValue = lerp(0.9f, 1f, secValue)
-                    val mainValue = ((main - (floatOffset / 1.3f).coerceIn(sec, main)) / mainHeight).coerceIn(0f, 1f)
-                    mainAlpha.floatValue = (mainValue * 1.5f)
-                    mainScale.floatValue = lerp(0.9f, 1f, mainValue)
+                    secScale.floatValue = lerp(0.92f, 1f, secValue)
+                    val mainValue = ((main - floatOffset.coerceIn(sec, main)) / mainHeight).coerceIn(0f, 1f)
+                    mainAlpha.floatValue = mainValue
+                    mainScale.floatValue = lerp(0.92f, 1f, mainValue)
                 } else {
                     bgAlpha.floatValue = 0f
                     secAlpha.floatValue = 0f
@@ -193,8 +197,7 @@ fun Main_About(
         AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(520.dp)
-                .offset(y = 50.dp),
+                .height(heroHeight + topPadding),
             factory = { ctx -> BgEffectView(ctx, bgEffectMode) },
             update = {
                 it.updateMode(bgEffectMode)
@@ -204,9 +207,9 @@ fun Main_About(
 
         Column(
             modifier = Modifier
-                .padding(top = 55.dp)
+                .padding(top = topPadding)
                 .fillMaxWidth()
-                .height(520.dp),
+                .height(heroHeight),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -218,7 +221,7 @@ fun Main_About(
             Text(
                 text = "OShin ${BuildConfig.BUILD_TYPE_TAG}",
                 fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
+                fontSize = 30.sp,
                 style = TextStyle(brush = Brush.linearGradient(colors = gradientColors), alpha = mainAlpha.floatValue),
                 modifier = Modifier.scale(mainScale.floatValue)
             )
@@ -229,7 +232,7 @@ fun Main_About(
                     .fillMaxWidth()
                     .scale(secScale.floatValue)
                     .alpha(secAlpha.floatValue)
-                    .padding(top = 20.dp),
+                    .padding(top = 8.dp),
                 fontWeight = FontWeight.Medium,
                 color = colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center
@@ -245,18 +248,14 @@ fun Main_About(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
         ) {
             item {
-                Spacer(modifier = Modifier.size(520.dp))
+                Spacer(modifier = Modifier.height(heroHeight + topPadding))
             }
             item {
-                val cardAlpha by derivedStateOf {
-                    if (scroll.firstVisibleItemIndex > 0) 1f else (scroll.firstVisibleItemScrollOffset.toFloat() / 1000f).coerceIn(0f, 1f)
-                }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 6.dp)
-                        .alpha(cardAlpha)
                 ) {
                     val coroutineScope = rememberCoroutineScope()
                     funArrow(
@@ -315,15 +314,11 @@ fun Main_About(
             }
             item { Spacer(modifier = Modifier.size(12.dp)) }
             item {
-                val cardAlpha by derivedStateOf {
-                    if (scroll.firstVisibleItemIndex > 0) 1f else (scroll.firstVisibleItemScrollOffset.toFloat() / 1000f).coerceIn(0f, 1f)
-                }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 6.dp)
-                        .alpha(cardAlpha)
                 ) {
                     Text(deviceName.value + "", fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp))
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {

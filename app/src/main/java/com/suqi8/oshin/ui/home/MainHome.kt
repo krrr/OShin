@@ -8,10 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Layers
@@ -40,61 +35,48 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.suqi8.oshin.R
+import com.suqi8.oshin.ui.activity.components.Card
+import com.suqi8.oshin.ui.activity.components.addline
 import com.suqi8.oshin.ui.main.DeviceInfo
 import com.suqi8.oshin.ui.main.FridaStatus
 import com.suqi8.oshin.ui.main.HomeViewModel
 import com.suqi8.oshin.ui.main.ModuleStatus
 import com.suqi8.oshin.ui.main.RootStatus
 import com.suqi8.oshin.ui.main.Status
-import com.suqi8.oshin.ui.module.HUDModuleContainer
 import com.suqi8.oshin.ui.module.SearchableItem
 import com.suqi8.oshin.utils.GetFuncRoute
-import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.G2RoundedCornerShape
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -141,15 +123,28 @@ fun MainHome(
             // --- 随机功能 ---
             if (uiState.randomFeatures.isNotEmpty()) {
                 item {
-                    SectionTitle(titleResId = R.string.section_title_features)
-                }
-                items(uiState.randomFeatures) { feature ->
-                    FeatureItem(
-                        feature = feature,
-                        onClick = {
-                            navController.navigate("${feature.route}?highlightKey=${feature.key}")
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SectionTitle(titleResId = R.string.section_title_features)
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(vertical = 4.dp)
+                        ) {
+                            uiState.randomFeatures.forEachIndexed { index, feature ->
+                                FeatureItem(
+                                    feature = feature,
+                                    onClick = {
+                                        navController.navigate("${feature.route}?highlightKey=${feature.key}")
+                                    }
+                                )
+                                if (index < uiState.randomFeatures.lastIndex) {
+                                    addline()
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             }
         }
@@ -158,72 +153,9 @@ fun MainHome(
 
 // --- 视觉组件 ---
 
-class CutCornerShape(private val cut: Dp) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density
-    ): Outline {
-        val cutPx = with(density) { cut.toPx() }
-        val path = Path().apply {
-            moveTo(cutPx, 0f)
-            lineTo(size.width - cutPx, 0f)
-            lineTo(size.width, cutPx)
-            lineTo(size.width, size.height - cutPx)
-            lineTo(size.width - cutPx, size.height)
-            lineTo(cutPx, size.height)
-            lineTo(0f, size.height - cutPx)
-            lineTo(0f, cutPx)
-            close()
-        }
-        return Outline.Generic(path)
-    }
-}
-
 @Composable
 fun SectionTitle(titleResId: Int) {
-    val primaryColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.5f)
-    val textColor = MiuixTheme.colorScheme.onBackground
-    var animated by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) { animated = true }
-
-    val lineWidth by animateFloatAsState(
-        targetValue = if (animated) 1f else 0.00001f,
-        animationSpec = tween(durationMillis = 700)
-    )
-    val textAlpha by animateFloatAsState(
-        targetValue = if (animated) 1f else 0f,
-        animationSpec = tween(durationMillis = 500, delayMillis = 200)
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(lineWidth)
-                .height(1.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, primaryColor)))
-        )
-        Text(
-            text = " ${stringResource(id = titleResId)} ",
-            fontSize = 20.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = textColor.copy(alpha = textAlpha),
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
-        Box(
-            modifier = Modifier
-                .weight(lineWidth)
-                .height(1.dp)
-                .background(Brush.horizontalGradient(listOf(primaryColor, Color.Transparent)))
-        )
-    }
+    SmallTitle(text = stringResource(id = titleResId))
 }
 
 @Composable
@@ -231,16 +163,22 @@ fun DashboardSection(moduleStatus: ModuleStatus, rootStatus: RootStatus, fridaSt
     Column(
         modifier = Modifier
             .animateContentSize()
-            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
     ) {
         SectionTitle(titleResId = R.string.section_title_status)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             HUDStatusModule(
                 Modifier.weight(1f),
                 moduleStatus.status,
                 Icons.Default.VerifiedUser,
                 stringResource(id = R.string.module_status),
-                moduleStatus.message)
+                moduleStatus.message
+            )
             HUDStatusModule(
                 Modifier.weight(1f),
                 rootStatus.status,
@@ -248,15 +186,7 @@ fun DashboardSection(moduleStatus: ModuleStatus, rootStatus: RootStatus, fridaSt
                 stringResource(id = R.string.root_status),
                 rootStatus.version
             )
-        }/*
-        Spacer(Modifier.height(16.dp))
-        HUDStatusModule(
-            Modifier.fillMaxWidth(),
-            fridaStatus.status,
-            Icons.Default.BugReport,
-            "Frida Server",
-            fridaStatus.version
-        )*/
+        }
     }
 }
 
@@ -274,18 +204,11 @@ fun HUDStatusModule(
         Status.WARNING -> Color(0xFFF59E0B)
         Status.LOADING -> MiuixTheme.colorScheme.primary
     }
-    val contentColor = MiuixTheme.colorScheme.onBackground
-    val shape = CutCornerShape(8.dp)
-    val moduleBgColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.03f)
 
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(moduleBgColor)
-            .border(1.dp, baseColor.copy(alpha = 0.3f), shape)
-            .padding(1.dp)
-            .border(1.dp, baseColor.copy(alpha = 0.4f), shape)
-            .padding(12.dp)
+    Card(
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusIndicatorRing(status = status, color = baseColor)
@@ -293,16 +216,14 @@ fun HUDStatusModule(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = contentColor,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp
                 )
                 Text(
                     text = message,
-                    color = contentColor.copy(alpha = 0.7f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
                     lineHeight = 14.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -369,11 +290,11 @@ fun DeviceInfoSection(info: DeviceInfo) {
     Column(
         modifier = Modifier
             .animateContentSize()
-            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
     ) {
         SectionTitle(titleResId = R.string.section_title_device_info)
 
-        HUDModuleContainer {
+        HUDModuleContainer(modifier = Modifier.padding(horizontal = 16.dp)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -409,17 +330,11 @@ fun DeviceInfoSection(info: DeviceInfo) {
                     valueText = info.cycleCount.toString()
                 )
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.2f))
-                    .padding(horizontal = 16.dp)
-            )
+            addline()
 
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TextInfoRow(
                     stringResource(id = R.string.text_info_design_capacity),
@@ -435,13 +350,7 @@ fun DeviceInfoSection(info: DeviceInfo) {
                 )
             }
 
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.2f))
-                    .padding(horizontal = 16.dp)
-            )
+            addline()
 
             FlowRow(
                 modifier = Modifier.padding(12.dp),
@@ -478,31 +387,30 @@ fun TextInfoRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 13.sp
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = value,
-            color = MiuixTheme.colorScheme.onBackground,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }
 
 @Composable
-fun HUDModuleContainer(content: @Composable ColumnScope.() -> Unit) {
-    val shape = CutCornerShape(8.dp)
-    Column(
-        modifier = Modifier
-            .clip(shape)
-            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.03f))
-            .border(1.dp, MiuixTheme.colorScheme.primary.copy(alpha = 0.3f), shape)
-            .padding(8.dp)
-    ) { content() }
+fun HUDModuleContainer(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(8.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -519,7 +427,7 @@ fun HUDCircularGauge(
         targetValue = if (startAnimation) safeValue else 0f,
         animationSpec = tween(1000, 300)
     )
-    val textColor = MiuixTheme.colorScheme.onBackground
+    val textColor = MiuixTheme.colorScheme.onSurface
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -579,18 +487,16 @@ fun HUDCircularGauge(
             Text(
                 valueText ?: "${animatedValue.roundToInt()}%",
                 color = textColor,
-                fontSize = if (valueText != null && valueText.length > 4) 12.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                fontSize = if (valueText != null && valueText.length > 4) 12.sp else 17.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         Text(
             title,
-            color = textColor.copy(alpha = 0.7f),
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 12.sp
         )
     }
 }
@@ -599,8 +505,8 @@ fun HUDCircularGauge(
 fun InfoChip(icon: ImageVector, label: String, value: String) {
     Row(
         modifier = Modifier
-            .clip(CutCornerShape(4.dp))
-            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+            .clip(G2RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -615,14 +521,13 @@ fun InfoChip(icon: ImageVector, label: String, value: String) {
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
             Text(
                 text = value,
                 fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface
             )
         }
     }
@@ -642,33 +547,24 @@ fun FeatureItem(feature: SearchableItem, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(CutCornerShape(4.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = ">",
-            color = MiuixTheme.colorScheme.primary,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = feature.title,
-                color = MiuixTheme.colorScheme.onBackground,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Monospace
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
             )
             if (summaryWithRoute.isNotEmpty()) {
                 Text(
                     text = summaryWithRoute,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontFamily = FontFamily.Monospace
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
