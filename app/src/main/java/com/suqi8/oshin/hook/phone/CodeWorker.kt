@@ -105,9 +105,10 @@ class CodeWorker internal constructor(
     }
 
     /**
-     * 构建最终结果，告诉调用者（SmsHandlerHook）是否要拦截原始短信
+     * 构建最终结果，告诉调用者（SMSCode）是否要拦截并删除原始短信。
+     * 返回 false 以保留原始短信进入系统短信收件箱，避免误判导致原短信丢失。
      */
     private fun buildParseResult(): Boolean {
-        return true
+        return false
     }
 }

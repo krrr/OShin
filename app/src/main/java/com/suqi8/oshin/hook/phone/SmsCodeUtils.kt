@@ -12,12 +12,14 @@ object SmsCodeUtils {
     private const val LEVEL_DIGITAL_4 = 3     // 4位纯数字
     private const val LEVEL_DIGITAL_OTHERS = 2// 其他长度的纯数字
     private const val LEVEL_TEXT = 1          // 数字+字母 混合
-    private const val LEVEL_CHARACTER = 0     // 纯字母，最末
     private const val LEVEL_NONE = -1
 
     private val CHINESE_REGEX = "[\u4e00-\u9fa5]|。".toRegex()
-    private val WHITESPACE_REGEX = "\\s*".toRegex()
+    private val WHITESPACE_REGEX = "\\s+".toRegex()
     private val COMPANY_REGEX = "((?<=【)(.*?)(?=】))|((?<=\\[)(.*?)(?=]))".toRegex()
+    private val URL_REGEX = "(?i)(?:https?://|www\\.)\\S+".toRegex()
+    private val EMAIL_REGEX = "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}".toRegex()
+    private val PLAIN_ALPHA_WORD_REGEX = "^[a-zA-Z\\u00C0-\\u024F\\u0400-\\u04FF]+$".toRegex()
 
     /**
      * 解析验证码的总入口。它会先尝试自定义规则，如果失败再使用默认规则。
@@ -37,74 +39,92 @@ object SmsCodeUtils {
     }
 
     /**
+     * 解析前先剔除 URL 和邮箱，避免链接参数（如 ?mCode=...）或域名片段被误识别。
+     */
+    private fun sanitizeContent(content: String): String {
+        val withoutUrls = URL_REGEX.replace(content, " ")
+        return EMAIL_REGEX.replace(withoutUrls, " ")
+    }
+
+    /**
+     * 为英文/拉丁/西里尔等纯字母关键词自动补充单词边界，防止匹配到 mCode、barcode 等单词的子串。
+     */
+    private fun buildKeywordRegex(rule: String): Regex {
+        val pattern = rule.split("|")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString("|") { token ->
+                if (PLAIN_ALPHA_WORD_REGEX.matches(token)) {
+                    "(?<![a-zA-Z0-9\\u00C0-\\u024F\\u0400-\\u04FF])${Regex.escape(token)}(?![a-zA-Z0-9\\u00C0-\\u024F\\u0400-\\u04FF])"
+                } else {
+                    token
+                }
+            }
+        return runCatching { pattern.toRegex() }.getOrElse { rule.toRegex() }
+    }
+
+    /**
      * 使用通用的默认规则来解析验证码。
      */
-    private fun parseByDefaultRule(content: String, ): String {
-        // 加载用于匹配的“关键字”列表（如“验证码”、“code”等）
-        val keywordsRegex = smsRule
-        // 在短信中找到第一个匹配的关键字，如果找不到则直接返回空字符串
-        val keyword = keywordsRegex.toRegex().find(content)?.value ?: return ""
+    private fun parseByDefaultRule(content: String): String {
+        val sanitized = sanitizeContent(content)
+        val keywordRegex = buildKeywordRegex(smsRule)
+        val keywordMatch = keywordRegex.find(sanitized) ?: return ""
 
-        // 根据短信是否包含中文，调用不同的处理方法
-        return if (content.contains(CHINESE_REGEX)) {
-            getSmsCodeCN(keyword, content)
+        val codeRegex = if (sanitized.contains(CHINESE_REGEX)) {
+            "(?<![a-zA-Z0-9_])[a-zA-Z0-9]{4,8}(?![a-zA-Z0-9_])".toRegex()
         } else {
-            getSmsCodeEN(keyword, content)
+            "(?<![0-9_])[0-9]{4,8}(?![0-9_])".toRegex()
         }
-    }
 
-    /**
-     * 处理中文短信，验证码可能是字母和数字的组合。
-     */
-    private fun getSmsCodeCN(keyword: String, content: String): String {
-        val codeRegex = "(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,8}(?![a-zA-Z0-9])".toRegex()
-        // 先去掉所有空白字符尝试解析一次，如果没解析出来，再用原始文本解析一次
-        return getSmsCode(codeRegex, keyword, content.replace(WHITESPACE_REGEX, ""))
-            .takeIf { it.isNotEmpty() }
-            ?: getSmsCode(codeRegex, keyword, content)
-    }
+        // 先在保留空格的清洗文本中提取，避免将关键词与候选码粘连
+        val directResult = getSmsCode(codeRegex, keywordMatch, sanitized)
+        if (directResult.isNotEmpty()) {
+            return directResult
+        }
 
-    /**
-     * 处理英文短信，通常验证码是纯数字。
-     */
-    private fun getSmsCodeEN(keyword: String, content: String): String {
-        val codeRegex = "(?<![0-9])[0-9]{4,8}(?![0-9])".toRegex()
-        // 先用原始文本解析一次，如果没解析出来，再去掉空白字符尝试一次
-        return getSmsCode(codeRegex, keyword, content)
-            .takeIf { it.isNotEmpty() }
-            ?: getSmsCode(codeRegex, keyword, content.replace(WHITESPACE_REGEX, ""))
+        // 若未命中（例如带空格分隔的“884 920”），再去空白后兜底匹配一次
+        val compact = sanitized.replace(WHITESPACE_REGEX, "")
+        val compactKeywordMatch = keywordRegex.find(compact) ?: return ""
+        return getSmsCode(codeRegex, compactKeywordMatch, compact)
     }
 
     /**
      * 最核心的智能解析方法，通过一系列启发式规则找到最佳验证码。
      */
-    private fun getSmsCode(codeRegex: Regex, keyword: String, content: String): String {
-        // 1. 找出短信中所有可能是验证码的字符串
-        val possibleCodes = codeRegex.findAll(content).map { it.value }.toList()
-        if (possibleCodes.isEmpty()) return ""
+    private fun getSmsCode(codeRegex: Regex, keywordMatch: MatchResult, content: String): String {
+        val keyword = keywordMatch.value
+        val keywordStart = keywordMatch.range.first
+
+        // 1. 找出所有候选码：必须至少包含 1 位数字（拒绝纯字母误判），且不能与关键词自身相同
+        val possibleMatches = codeRegex.findAll(content)
+            .filter { match ->
+                val value = match.value
+                value.any { it.isDigit() } && !value.equals(keyword, ignoreCase = true)
+            }
+            .toList()
+        if (possibleMatches.isEmpty()) return ""
 
         // 2. 筛选出离“关键字”30个字符内的候选码，如果没有则考虑所有
-        val filteredCodes = possibleCodes.filter { code ->
-            distanceToKeyword(keyword, code, content) <= 30
-        }.ifEmpty { possibleCodes }
+        val filteredMatches = possibleMatches.filter { match ->
+            abs(match.range.first - keywordStart) <= 30
+        }.ifEmpty { possibleMatches }
 
         // 3. 根据格式和距离，给每个候选码打分，选出最优的那个
         var bestCode = ""
         var maxMatchLevel = LEVEL_NONE
-        var minDistance = content.length
+        var minDistance = content.length + 1
 
-        for (code in filteredCodes) {
+        for (match in filteredMatches) {
+            val code = match.value
             val currentLevel = getMatchLevel(code)
-            if (currentLevel > maxMatchLevel) {
+            if (currentLevel <= LEVEL_NONE) continue
+
+            val currentDistance = abs(match.range.first - keywordStart)
+            if (currentLevel > maxMatchLevel || (currentLevel == maxMatchLevel && currentDistance < minDistance)) {
                 maxMatchLevel = currentLevel
-                minDistance = distanceToKeyword(keyword, code, content)
+                minDistance = currentDistance
                 bestCode = code
-            } else if (currentLevel == maxMatchLevel) {
-                val currentDistance = distanceToKeyword(keyword, code, content)
-                if (currentDistance < minDistance) {
-                    minDistance = currentDistance
-                    bestCode = code
-                }
             }
         }
         return bestCode
@@ -116,17 +136,8 @@ object SmsCodeUtils {
     private fun getMatchLevel(matchedStr: String): Int = when {
         matchedStr.matches("^[0-9]{6}$".toRegex()) -> LEVEL_DIGITAL_6
         matchedStr.matches("^[0-9]{4}$".toRegex()) -> LEVEL_DIGITAL_4
-        matchedStr.matches("^[0-9]*$".toRegex()) -> LEVEL_DIGITAL_OTHERS
-        matchedStr.matches("^[a-zA-Z]*$".toRegex()) -> LEVEL_CHARACTER
+        matchedStr.matches("^[0-9]+$".toRegex()) -> LEVEL_DIGITAL_OTHERS
+        matchedStr.matches("^[a-zA-Z]+$".toRegex()) -> LEVEL_NONE
         else -> LEVEL_TEXT
-    }
-
-    /**
-     * 计算候选码和关键字之间的距离。
-     */
-    private fun distanceToKeyword(keyword: String, possibleCode: String, content: String): Int {
-        val keywordIdx = content.indexOf(keyword)
-        val possibleCodeIdx = content.indexOf(possibleCode)
-        return abs(keywordIdx - possibleCodeIdx)
     }
 }
